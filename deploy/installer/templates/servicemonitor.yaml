@@ -1,0 +1,42 @@
+{{- if .Values.installer.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "installer.fullname" . }}
+  namespace: {{ default .Release.Namespace .Values.installer.metrics.serviceMonitor.namespace | quote }}
+  {{- $labels := include "common.tplvalues.merge" (dict "values" (list .Values.installer.metrics.serviceMonitor.labels .Values.commonLabels) "context" .) }}
+  labels: {{- include "common.labels.standard" (dict "customLabels" $labels "context" $) | nindent 4 }}
+  {{- if or .Values.installer.metrics.serviceMonitor.annotations .Values.commonAnnotations }}
+  {{- $annotations := include "common.tplvalues.merge" (dict "values" (list .Values.installer.metrics.serviceMonitor.annotations .Values.commonAnnotations) "context" .) }}
+  annotations: {{- include "common.tplvalues.render" (dict "value" $annotations "context" $) | nindent 4 }}
+  {{- end }}
+spec:
+  jobLabel: {{ .Values.installer.metrics.serviceMonitor.jobLabel | quote }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      {{- if .Values.installer.metrics.serviceMonitor.interval }}
+      interval: {{ .Values.installer.metrics.serviceMonitor.interval }}
+      {{- end }}
+      {{- if .Values.installer.metrics.serviceMonitor.scrapeTimeout }}
+      scrapeTimeout: {{ .Values.installer.metrics.serviceMonitor.scrapeTimeout }}
+      {{- end }}
+      {{- if .Values.installer.metrics.serviceMonitor.honorLabels }}
+      honorLabels: {{ .Values.installer.metrics.serviceMonitor.honorLabels }}
+      {{- end }}
+      {{- if .Values.installer.metrics.serviceMonitor.metricRelabelings }}
+      metricRelabelings: {{- include "common.tplvalues.render" (dict "value" .Values.installer.metrics.serviceMonitor.metricRelabelings "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if .Values.installer.metrics.serviceMonitor.relabelings }}
+      relabelings: {{- include "common.tplvalues.render" (dict "value" .Values.installer.metrics.serviceMonitor.relabelings "context" $) | nindent 8 }}
+      {{- end }}
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace | quote }}
+  selector:
+    matchLabels: {{- include "common.labels.matchLabels" . | nindent 6 }}
+      app.kubernetes.io/component: installer
+      {{- if .Values.installer.metrics.serviceMonitor.selector }}
+      {{- include "common.tplvalues.render" (dict "value" .Values.installer.metrics.serviceMonitor.selector "context" $) | nindent 6 }}
+      {{- end }}
+{{- end }}

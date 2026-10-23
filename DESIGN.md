@@ -25,6 +25,7 @@ Status 表达观察结果而非期望配置。`status.values` 记录最近一次
 | `install/helm` | Helm release 生命周期 | `Installer` adapter |
 | `install/native` | 资源清单 diff 与直接 Kubernetes apply/remove | Kustomize 和 Template 模式使用的 `Installer` adapter |
 | `controller/instance-status.go` | 运行阶段、conditions、states、endpoints、summary 和 scale 观察 | Instance status |
+| `controller/instance_metrics.go` | Instance 状态指标的投影与采集 | Prometheus registry、metrics Service |
 | `controller/dynamicsources.go` | 受管资源种类产生的 reconcile 事件 | 受管资源身份索引 |
 
 Controller 是编排所有者。安装 adapter 不推断 Instance 策略，controller 也不重复实现 Helm 或 native apply 机制。
@@ -44,6 +45,19 @@ Controller 是编排所有者。安装 adapter 不推断 Instance 策略，contr
 Apply 失败不会替换最近一次成功执行的结果。失败通过 phase、message 和 conditions 暴露。Reconcile 受运行时选项限制；取消会返回 controller runtime，而不会转换成成功状态。执行期间出现更新的 values 或暂停声明时，旧执行只能提交其读取到的快照，后续 reconcile 按新声明收敛。
 
 删除是独立流程。只有选中的 installer 按生命周期策略成功删除或保留受管资源后，finalizer 才会移除。
+
+## 指标
+
+Installer 在 manager 的 metrics endpoint 暴露 Instance 状态指标。指标只投影 `Instance.status`，不引入新的状态语义；`status.phase` 为空时投影为 `Unknown`，缺失 `Ready` condition 时不输出 ready 序列。
+
+| 指标 | 语义 |
+| --- | --- |
+| `installer_instance_status_phase` | 当前 phase，值为 1 |
+| `installer_instance_status_ready` | `Ready` condition 为真时 1，否则 0 |
+| `installer_instance_status_replicas` | 观察到的非终态 Pod 数 |
+| `installer_instance_info` | Instance kind、chart、version 和 app version 元信息，值为 1 |
+
+采集使用与 controller 共享的 Instance informer 快照，不在抓取时调用 API server 或等待 cache 同步，也不依赖 leader election。Chart 通过 `installer.containerPorts.probe` 和 `installer.metrics.service.port` 配置并传入 probe 与 metrics 地址，Container port、探针和 metrics Service 使用同一组值；其他参数覆盖通过 `extraArgs` 传入。Metrics 默认开启，Chart 始终创建独立的 metrics Service。`installer.metrics.serviceMonitor.enabled` 控制可选的 ServiceMonitor，默认关闭以兼容未安装 Prometheus Operator CRD 的集群。
 
 ## 来源与 Values 解析
 

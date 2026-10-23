@@ -95,6 +95,12 @@ func Run(ctx context.Context, options *Options) error {
 		return err
 	}
 
+	// setup Instance metrics on the manager metrics endpoint
+	if err := SetupInstanceMetrics(ctx, mgr); err != nil {
+		setupLog.Error(err, "unable to set up Instance metrics")
+		return err
+	}
+
 	setupLog.Info("starting manager")
 	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "problem running manager")

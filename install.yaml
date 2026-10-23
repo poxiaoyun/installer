@@ -592,6 +592,32 @@ subjects:
     namespace: rune-system
 
 ---
+# Source: installer/templates/metrics-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: installer-metrics
+  namespace: "rune-system"
+  labels:
+    app.kubernetes.io/name: installer
+    helm.sh/chart: installer-1.2.0
+    app.kubernetes.io/instance: installer
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "v1.2.0"
+    app.kubernetes.io/component: installer
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: installer
+    app.kubernetes.io/instance: installer
+    app.kubernetes.io/component: installer
+
+---
 # Source: installer/templates/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment

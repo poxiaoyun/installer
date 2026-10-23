@@ -72,6 +72,7 @@ installer:
   existingConfigmap: ""
   command: []
   args: []
+  extraArgs: []
   hostAliases: []
   podLabels: {}
   podAnnotations: {}
@@ -98,29 +99,20 @@ installer:
   sidecars: {}
   initContainers: {}
   metrics:
-    enabled: true
     service:
-      type: ClusterIP
       port: 9100
-      nodePort: ""
-      clusterIP: ""
-      extraPorts: []
-      loadBalancerIP: ""
-      loadBalancerSourceRanges: []
-      externalTrafficPolicy: Cluster
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "{{ .Values.installer.metrics.service.port }}"
     serviceMonitor:
-      enabled: true
-      jobLabel: app.kubernetes.io/name
-      honorLabels: false
-      selector: {}
+      enabled: false
+      namespace: ""
+      jobLabel: ""
+      interval: 30s
       scrapeTimeout: ""
-      interval: ""
-      additionalLabels: {}
-      metricRelabelings: {}
-      relabelings: {}
+      selector: {}
+      honorLabels: false
+      labels: {}
+      annotations: {}
+      relabelings: []
+      metricRelabelings: []
 
 rbac:
   create: true

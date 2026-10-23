@@ -159,6 +159,39 @@ or has completed. A running component keeps a partially scaled-down Instance
 but does not imply that the application is serving requests. Component details
 remain available in `status.states`.
 
+## Metrics
+
+Installer serves Prometheus metrics on `/metrics` at
+`installer.metrics.service.port` (default `9100`) and health probes on
+`/healthz` and `/readyz` at `installer.containerPorts.probe` (default `8080`).
+The chart passes both ports to the process and uses the same values for
+container ports and probes. Override other flags through `installer.extraArgs`.
+
+The chart always creates a `<release>-metrics` Service on the configured
+metrics port. To create a Prometheus Operator ServiceMonitor, set
+`installer.metrics.serviceMonitor.enabled=true`; it defaults to `false` because
+the CRD is not available in every cluster. Without it, add scrape annotations
+through `commonAnnotations`, or use an external ServiceMonitor.
+
+Instance metrics mirror `Instance.status`:
+
+| Metric | Labels | Description |
+| --- | --- | --- |
+| `installer_instance_status_phase` | `namespace`, `instance`, `phase` | Current phase, with value `1`. Empty phase is reported as `Unknown`. |
+| `installer_instance_status_ready` | `namespace`, `instance` | `1` when the `Ready` condition is true, `0` otherwise. The series is absent until the condition is observed. |
+| `installer_instance_status_replicas` | `namespace`, `instance` | Number of non-terminal Pods observed for the Instance. |
+| `installer_instance_info` | `namespace`, `instance`, `kind`, `chart`, `version`, `app_version` | Instance metadata, with value `1`. |
+
+Example queries:
+
+```promql
+sum by (phase) (installer_instance_status_phase)
+installer_instance_status_ready == 0
+```
+
+Status metrics are collected from a shared Instance informer snapshot; scraping
+does not call the API server, wait for cache sync, or depend on leader election.
+
 ## Contributing
 
 Contributions are welcome! Please open issues and submit pull requests for any features, bug fixes, or improvements.
