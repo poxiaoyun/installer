@@ -147,6 +147,7 @@ Lifecycle annotations 在所有模式中含义相同：
 - Deployment 和 StatefulSet 的期望副本数变为零；
 - Job 和 CronJob 进入 suspended；
 - DaemonSet 获得一个无法满足的 required node affinity；
+- Helm hook 资源保持原样。Helm 在 install 或 upgrade 期间创建并等待这些资源，暂停修改它们会阻塞当前 release 操作；
 - 其它资源种类保持不变。
 
 期望副本数为零本身不表示暂停。观察到的常驻工作负载全部归零时，Instance 以独立的 `ScaledToZero` 阶段表达正常、稳定的零副本状态。

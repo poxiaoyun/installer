@@ -193,6 +193,40 @@ func assertDaemonSetPausedAffinity(t *testing.T, daemonset *unstructured.Unstruc
 	}
 }
 
+func TestPausedRendererLeavesHelmHooksUnchanged(t *testing.T) {
+	objects := mustParseObjects(t, `
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: post-job
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+spec: {suspend: false}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hook-cronjob
+  annotations:
+    helm.sh/hook: post-install
+spec: {schedule: "0 * * * *", suspend: false}
+`)
+	want := make([]map[string]any, len(objects))
+	for i, obj := range objects {
+		want[i] = obj.DeepCopy().Object
+	}
+
+	got, err := (&PausedRenderer{Paused: true}).ModifyObjects(objects)
+	if err != nil {
+		t.Fatalf("ModifyObjects() error = %v", err)
+	}
+	for i, obj := range got {
+		if !reflect.DeepEqual(obj.Object, want[i]) {
+			t.Errorf("helm hook %s changed while paused", obj.GetName())
+		}
+	}
+}
+
 func TestPausedRendererDisabledLeavesObjectsUnchanged(t *testing.T) {
 	objects := mustParseObjects(t, `
 apiVersion: apps/v1

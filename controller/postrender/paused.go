@@ -1,6 +1,8 @@
 package postrender
 
 import (
+	"strings"
+
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -8,6 +10,10 @@ import (
 //   - Deployment/StatefulSet: sets spec.replicas = 0
 //   - Job/CronJob: sets spec.suspend = true
 //   - DaemonSet: adds an intentionally unsatisfiable required node affinity
+//
+// Helm hook resources remain unchanged. Helm creates and tracks them for a
+// single install or upgrade, and it waits for hook jobs to complete, so
+// suspending them blocks the release operation that is applying the pause.
 //
 // HorizontalPodAutoscaler objects remain unchanged. An HPA whose minReplicas
 // is greater than zero enters Kubernetes maintenance-mode deactivation when
@@ -18,11 +24,24 @@ type PausedRenderer struct {
 
 const PausedNodeAffinityKey = "apps.xiaoshiai.cn/paused"
 
+// helmHookAnnotation marks a resource that Helm executes as a release hook,
+// such as a chart's post-install or post-upgrade job.
+const helmHookAnnotation = "helm.sh/hook"
+
 func (p *PausedRenderer) ModifyObjects(objects []*unstructured.Unstructured) ([]*unstructured.Unstructured, error) {
 	if !p.Paused {
 		return objects, nil
 	}
 	for _, obj := range objects {
+		// Helm 4 passes hook resources to post-renderers together with regular
+		// manifests. A chart's post-install or post-upgrade job is created by
+		// Helm during this upgrade, and Helm waits for it to complete. Setting
+		// suspend prevents the job from starting, so the pause upgrade stays
+		// pending until it times out. Pause applies only to release workloads;
+		// Helm keeps ownership of its hook resources.
+		if strings.TrimSpace(obj.GetAnnotations()[helmHookAnnotation]) != "" {
+			continue
+		}
 		switch {
 		case IsGroupKind(obj, "apps", "Deployment"), IsGroupKind(obj, "apps", "StatefulSet"):
 			_ = unstructured.SetNestedField(obj.Object, int64(0), "spec", "replicas")
