@@ -150,6 +150,8 @@ Lifecycle annotations 在所有模式中含义相同：
 - Helm hook 资源保持原样。Helm 在 install 或 upgrade 期间创建并等待这些资源，暂停修改它们会阻塞当前 release 操作；
 - 其它资源种类保持不变。
 
+暂停和恢复是运行时控制，不是应用变更。`global.paused` 生效的 install 和 upgrade 禁用 hook 执行：依赖运行中服务的 post hook（例如初始化资源的 provisioning job）在 workload 归零后无法完成，会阻塞暂停操作。恢复时的 upgrade 正常执行 hook，暂停期间积累的 hook 随之执行。Chart 的 provisioning hook 应同时注册 `post-install` 和 `post-upgrade`，并保持可重复执行，与 Helm 每次 upgrade 重跑 post-upgrade hook 的契约一致。
+
 期望副本数为零本身不表示暂停。观察到的常驻工作负载全部归零时，Instance 以独立的 `ScaledToZero` 阶段表达正常、稳定的零副本状态。
 
 受管 HorizontalPodAutoscaler 是由同一个 Instance 渲染和管理生命周期，并以该 Instance 的 Deployment 或 StatefulSet 为目标的 HPA。暂停不会修改或删除 HPA。当 `minReplicas` 大于零时，把目标期望副本数设为零会触发 Kubernetes HPA maintenance-mode deactivation。恢复会重新渲染非零目标，未变化的 HPA 随之重新生效。Installer 不保存 HPA 状态或副本快照。

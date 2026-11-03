@@ -25,6 +25,27 @@ func TestNewHelmConfigLimitsRequestsToContextDeadline(t *testing.T) {
 	}
 }
 
+func TestHooksDisabled(t *testing.T) {
+	cases := []struct {
+		name    string
+		values  map[string]any
+		options Options
+		want    bool
+	}{
+		{"paused bool", map[string]any{"global": map[string]any{"paused": true}}, Options{}, true},
+		{"paused string", map[string]any{"global": map[string]any{"paused": "true"}}, Options{}, true},
+		{"running", map[string]any{"global": map[string]any{"paused": false}}, Options{}, false},
+		{"no global", map[string]any{}, Options{}, false},
+		{"nil values", nil, Options{}, false},
+		{"explicit option", nil, Options{DisableHooks: true}, true},
+	}
+	for _, tc := range cases {
+		if got := hooksDisabled(tc.values, tc.options); got != tc.want {
+			t.Errorf("%s: hooksDisabled() = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestReleaseStatusIsPending(t *testing.T) {
 	// Test that IsPending() correctly identifies pending states
 	pendingStates := []release.Status{

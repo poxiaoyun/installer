@@ -670,7 +670,7 @@ func (r *InstanceReconciler) buildPostRenderer(ctx context.Context, instance *ap
 	}
 
 	// Paused remains an independent control from the desired replica count.
-	paused := getGlobalPaused(values)
+	paused := utils.GetGlobalPaused(values)
 	if paused {
 		modifiers = append(modifiers, &postrender.PausedRenderer{Paused: true})
 	}
@@ -688,11 +688,11 @@ func (r *InstanceReconciler) buildPostRenderer(ctx context.Context, instance *ap
 // getGlobalReplicas reads the installer-injected global.replicas value.
 // Missing or malformed values fail open to the default running state.
 func getGlobalReplicas(values map[string]any) int32 {
-	global, ok := values["global"].(map[string]any)
+	replicas, ok := utils.GetValue(values, "global", "replicas")
 	if !ok {
 		return 1
 	}
-	switch replicas := global["replicas"].(type) {
+	switch replicas := replicas.(type) {
 	case int:
 		return int32(replicas)
 	case int32:
@@ -706,16 +706,6 @@ func getGlobalReplicas(values map[string]any) int32 {
 	}
 }
 
-// getGlobalPaused reads the independent global.paused control value.
-func getGlobalPaused(values map[string]any) bool {
-	global, ok := values["global"].(map[string]any)
-	if !ok {
-		return false
-	}
-	paused := global["paused"]
-	return paused == true || paused == "true"
-}
-
 // getGlobalCommonLabels reads global.commonLabels from values.
 func getGlobalCommonLabels(values map[string]any) map[string]string {
 	return getGlobalStringMap(values, "commonLabels")
@@ -727,16 +717,16 @@ func getGlobalCommonAnnotations(values map[string]any) map[string]string {
 }
 
 func getGlobalStringMap(values map[string]any, key string) map[string]string {
-	global, ok := values["global"].(map[string]any)
+	raw, ok := utils.GetValue(values, "global", key)
 	if !ok {
 		return nil
 	}
-	raw, ok := global[key].(map[string]any)
+	stringmap, ok := raw.(map[string]any)
 	if !ok {
 		return nil
 	}
-	labels := make(map[string]string, len(raw))
-	for k, v := range raw {
+	labels := make(map[string]string, len(stringmap))
+	for k, v := range stringmap {
 		switch v := v.(type) {
 		case string:
 			labels[k] = v

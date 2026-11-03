@@ -23,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"xiaoshiai.cn/installer/apis/apps"
 	appsv1 "xiaoshiai.cn/installer/apis/apps/v1"
+	"xiaoshiai.cn/installer/utils"
 )
 
 var errInvalidScalePodSelector = errors.New("invalid scale pod selector")
@@ -56,7 +57,7 @@ func (r *InstanceReconciler) syncStatus(ctx context.Context, instance *appsv1.In
 	} else {
 		r.setCondition(instance, appsv1.ConditionAutoscalingReady, metav1.ConditionTrue, ReasonAutoscalingReady, "Scale target pods observed successfully")
 	}
-	if getGlobalPaused(instance.Status.Values.Object) {
+	if utils.GetGlobalPaused(instance.Status.Values.Object) {
 		instance.Status.Phase = appsv1.PhasePaused
 		instance.Status.Message = ""
 		r.setCondition(instance, appsv1.ConditionReady, metav1.ConditionFalse, ReasonPaused, "Instance is paused")

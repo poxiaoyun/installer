@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/rest"
 	"xiaoshiai.cn/installer/install"
 	"xiaoshiai.cn/installer/install/filesystem"
+	"xiaoshiai.cn/installer/utils"
 )
 
 type Options struct {
@@ -151,6 +152,18 @@ func ApplyChart(ctx context.Context, cfg *rest.Config, rlsname, namespace string
 	return upgradeChart(ctx, helmcfg, loadedChart, rlsname, namespace, values, options, pr)
 }
 
+// hooksDisabled reports whether a release operation must skip hook execution.
+// Pausing a release scales its workloads to zero, so a post-install or
+// post-upgrade hook that depends on a running service could never complete and
+// would block the pause upgrade. While paused, hooks are skipped; the resume
+// upgrade runs hooks normally, which also executes hooks deferred by upgrades
+// performed during the pause. Charts must register provisioning hooks as both
+// post-install and post-upgrade and keep them idempotent, matching Helm's
+// contract that every upgrade reruns post-upgrade hooks.
+func hooksDisabled(values map[string]any, options Options) bool {
+	return options.DisableHooks || utils.GetGlobalPaused(values)
+}
+
 // installChart performs a fresh helm install
 func installChart(ctx context.Context, helmcfg *action.Configuration, loadedChart *chart.Chart, rlsname, namespace string, values map[string]interface{}, options Options, pr postrender.PostRenderer) (*release.Release, error) {
 	log := logr.FromContextOrDiscard(ctx).WithValues("name", rlsname, "namespace", namespace)
@@ -161,7 +174,7 @@ func installChart(ctx context.Context, helmcfg *action.Configuration, loadedChar
 	install.Namespace = namespace
 	install.CreateNamespace = true
 	install.Timeout = Or(options.Timeout, DefaultTimeout)
-	install.DisableHooks = options.DisableHooks
+	install.DisableHooks = hooksDisabled(values, options)
 	install.WaitStrategy = helm4WaitStrategy(options.Wait)
 	install.WaitForJobs = options.WaitForJobs
 	install.SubNotes = options.SubNotes
@@ -193,7 +206,7 @@ func upgradeChart(ctx context.Context, helmcfg *action.Configuration, loadedChar
 	upgrade.ResetValues = true
 	upgrade.MaxHistory = Or(options.MaxHistory, MaxHistoryLimit)
 	upgrade.Timeout = Or(options.Timeout, DefaultTimeout)
-	upgrade.DisableHooks = options.DisableHooks
+	upgrade.DisableHooks = hooksDisabled(values, options)
 	upgrade.WaitStrategy = helm4WaitStrategy(options.Wait)
 	upgrade.WaitForJobs = options.WaitForJobs
 	upgrade.SubNotes = options.SubNotes
